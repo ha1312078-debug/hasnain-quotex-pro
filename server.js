@@ -14,7 +14,7 @@ const { getMarketData, PAIRS, TIMEFRAMES } = require('./src/market');
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
-const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
+const DATA_DIR = process.env.DATA_DIR || (process.env.VERCEL ? '/tmp/hqp-data' : path.join(ROOT, 'data'));
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -389,4 +389,5 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) send(res, 500, { error: 'Server error. Please try again.' });
   }
 });
-server.listen(PORT, () => console.log(`HASNAIN QUOTEX PRO running on http://localhost:${PORT}`));
+if (require.main === module) server.listen(PORT, () => console.log(`HASNAIN QUOTEX PRO running on http://localhost:${PORT}`));
+module.exports = server;
