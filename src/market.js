@@ -101,7 +101,7 @@ async function liveSeries(pair, timeframe) {
   if (pair.includes('OTC')) return null; // OTC = broker-generated, no legit provider
   if (provider === 'twelvedata') {
     const interval = { '5s':'1min','10s':'1min','15s':'1min','30s':'1min','1m':'1min','5m':'5min' }[timeframe];
-    const symbol = pair.replace('/', '');
+    const symbol = encodeURIComponent(pair); // Twelve Data forex symbols keep the slash, e.g. EUR/USD
     const url = `https://api.twelvedata.com/time_series?symbol=${symbol}&interval=${interval}&outputsize=60&apikey=${encodeURIComponent(key)}`;
     const res = await fetch(url);
     const json = await res.json();
