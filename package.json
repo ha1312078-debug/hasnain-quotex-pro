@@ -1,0 +1,1 @@
+{"name":"hasnain-quotex-pro","version":"1.0.0","description":"HASNAIN QUOTEX PRO - license-based signal dashboard (demo data labelled, live data only via authorized provider)","main":"server.js","scripts":{"start":"node server.js"},"engines":{"node":">=18"}}

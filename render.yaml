@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: hasnain-quotex-pro
+    env: node
+    plan: free
+    buildCommand: echo "no build needed"
+    startCommand: node server.js
+    envVars:
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
