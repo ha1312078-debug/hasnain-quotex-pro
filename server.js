@@ -18,23 +18,74 @@ const DATA_DIR = process.env.DATA_DIR || (process.env.VERCEL ? '/tmp/hqp-data' :
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
-/* ---------- database (JSON file, atomic writes) ---------- */
+/* ---------- database ----------
+   Persistent mode (recommended on Vercel): Upstash Redis via its REST API,
+   enabled automatically when UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
+   (or KV_REST_API_URL + KV_REST_API_TOKEN from the Vercel Marketplace
+   integration) are set. The whole JSON db is stored under one key, loaded
+   fresh at the start of every API request and flushed before the response
+   is sent, so serverless restarts / cold starts cannot lose users or
+   licenses. Without those env vars it falls back to a local JSON file
+   (on Vercel that is /tmp, i.e. temporary — demo only). */
+const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').replace(/\/$/, '');
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+const PERSISTENT_DB = !!(REDIS_URL && REDIS_TOKEN);
+const DB_KEY = process.env.DB_KEY || 'hqp:db:v1';
+
 let db;
+function normalizeDb() {
+  if (!db || typeof db !== 'object') db = { users: [], licenses: [], sessions: [], signals: [], activity: [] };
+  for (const k of ['users','licenses','sessions','signals','activity']) if (!Array.isArray(db[k])) db[k] = [];
+}
 function loadDb() {
   if (fs.existsSync(DB_FILE)) {
     try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { db = null; }
   }
-  if (!db || typeof db !== 'object') db = { users: [], licenses: [], sessions: [], signals: [], activity: [] };
-  for (const k of ['users','licenses','sessions','signals','activity']) if (!Array.isArray(db[k])) db[k] = [];
+  normalizeDb();
 }
+async function redisCmd(cmd) {
+  const r = await fetch(REDIS_URL, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + REDIS_TOKEN, 'Content-Type': 'application/json' },
+    body: JSON.stringify(cmd),
+  });
+  if (!r.ok) throw new Error('Database request failed (' + r.status + ')');
+  const data = await r.json();
+  if (data.error) throw new Error('Database error: ' + data.error);
+  return data.result;
+}
+let dbDirty = false;
 let saveTimer = null;
+let saveChain = Promise.resolve();
 function saveDb() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const tmp = DB_FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
-    fs.renameSync(tmp, DB_FILE);
-  }, 30);
+  if (!PERSISTENT_DB) {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const tmp = DB_FILE + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+      fs.renameSync(tmp, DB_FILE);
+    }, 30);
+    return;
+  }
+  dbDirty = true;
+}
+/* Flush pending changes to Redis; awaited before every API response. */
+function flushDb() {
+  if (!PERSISTENT_DB || !dbDirty) return saveChain;
+  dbDirty = false;
+  const snapshot = JSON.stringify(db);
+  saveChain = saveChain.then(() => redisCmd(['SET', DB_KEY, snapshot]));
+  return saveChain;
+}
+async function loadRemoteDb() {
+  if (!PERSISTENT_DB) return;
+  const raw = await redisCmd(['GET', DB_KEY]);
+  if (raw) {
+    try { db = JSON.parse(raw); } catch { db = null; }
+    normalizeDb();
+  }
+  seedAdmin();
+  await flushDb();
 }
 loadDb();
 
@@ -59,7 +110,7 @@ function newLicenseKey() {
 }
 
 /* ---------- seed admin from environment ---------- */
-(function seedAdmin() {
+function seedAdmin() {
   const username = (process.env.ADMIN_USERNAME || 'admin').toLowerCase();
   if (db.users.some(u => u.role === 'admin')) return;
   const password = process.env.ADMIN_PASSWORD || 'ChangeMe123!';
@@ -67,7 +118,8 @@ function newLicenseKey() {
     licenseId: null, devices: [], createdAt: now(), lastLoginAt: null });
   saveDb();
   if (!process.env.ADMIN_PASSWORD) console.warn('[WARN] ADMIN_PASSWORD not set — default admin password in use. Set ADMIN_USERNAME/ADMIN_PASSWORD env vars before going public.');
-})();
+}
+seedAdmin();
 
 /* ---------- activity log ---------- */
 function logActivity(userId, username, action, detail) {
@@ -118,7 +170,10 @@ function authUser(req) {
 }
 
 /* ---------- http helpers ---------- */
-function send(res, code, obj) {
+async function send(res, code, obj) {
+  /* Persist before responding so a serverless freeze right after the
+     response can never lose a just-created user/license/session. */
+  try { await flushDb(); } catch (e) { console.error('DB flush failed:', e.message); }
   const body = JSON.stringify(obj);
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -153,6 +208,8 @@ async function api(req, res, url) {
   const p = url.pathname;
   const method = req.method;
   if (rateLimited(req)) return send(res, 429, { error: 'Too many requests. Try again in a minute.' });
+  try { await loadRemoteDb(); }
+  catch (e) { console.error('DB load failed:', e.message); return send(res, 503, { error: 'Database unavailable. Please try again.' }); }
   let body = {};
   if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
     try { body = await readBody(req); } catch (e) { return send(res, 400, { error: e.message }); }
@@ -160,6 +217,7 @@ async function api(req, res, url) {
 
   /* --- public --- */
   if (p === '/api/health') return send(res, 200, { ok: true, app: 'HASNAIN QUOTEX PRO', time: now(),
+    persistentDb: PERSISTENT_DB,
     liveProviderConfigured: !!process.env.MARKET_API_KEY });
 
   if (p === '/api/auth/register' && method === 'POST') {
