@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1a">
+<title>HASNAIN QUOTEX PRO</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">H</span><div><strong>HASNAIN QUOTEX PRO</strong><small>Signal Dashboard</small></div></div>
+  <div class="top-actions">
+    <button id="installBtn" class="btn ghost hidden">Install App</button>
+    <button id="logoutBtn" class="btn ghost hidden">Logout</button>
+  </div>
+</header>
+
+<div class="risk-banner">⚠️ Educational tool only. No signal guarantees profit or 100% accuracy. Binary options are high-risk — never trade money you cannot afford to lose.</div>
+
+<!-- AUTH -->
+<main id="authView" class="container">
+  <section class="card auth-card">
+    <div class="tabs">
+      <button id="tabLogin" class="tab active">Login</button>
+      <button id="tabRegister" class="tab">Register with License</button>
+    </div>
+
+    <form id="loginForm">
+      <label>Username<input id="loginUser" autocomplete="username" required></label>
+      <label>Password<input id="loginPass" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary big" type="submit">Login</button>
+    </form>
+
+    <form id="registerForm" class="hidden">
+      <label>Username<input id="regUser" autocomplete="username" required></label>
+      <label>Password<input id="regPass" type="password" autocomplete="new-password" required></label>
+      <label>License Key<input id="regLicense" placeholder="HQP-XXXXXX-XXXXXX-XXXXXX" required></label>
+      <button class="btn primary big" type="submit">Create Account</button>
+      <p class="muted">One account per license. License time starts at registration.</p>
+    </form>
+    <p id="authError" class="error hidden"></p>
+  </section>
+</main>
+
+<!-- APP -->
+<main id="appView" class="container hidden">
+  <section class="card user-strip">
+    <div><small>Logged in as</small><strong id="meName">—</strong></div>
+    <div><small>License</small><strong id="mePlan">—</strong></div>
+    <div><small>Status</small><strong id="meStatus">—</strong></div>
+    <div><small>Expires</small><strong id="meExpiry">—</strong></div>
+  </section>
+
+  <section class="card">
+    <h2>Signal Dashboard</h2>
+    <div class="grid2">
+      <label>Currency Pair
+        <select id="pairSelect"></select>
+      </label>
+      <label>Data Mode
+        <select id="modeSelect">
+          <option value="demo">DEMO (simulated, for learning)</option>
+          <option value="live">LIVE (authorized provider only)</option>
+        </select>
+      </label>
+    </div>
+    <div class="tf-row" id="tfRow"></div>
+    <button id="analyzeBtn" class="btn primary big">Get Signal Analysis</button>
+    <p id="dataStatus" class="data-status">Select pair & timeframe, then tap Get Signal Analysis.</p>
+
+    <div id="signalBox" class="signal-box hidden">
+      <div id="signalDirection" class="signal-direction wait">WAIT</div>
+      <div class="signal-meta">
+        <div><small>Pair / Timeframe</small><strong id="sigPair">—</strong></div>
+        <div><small>Price</small><strong id="sigPrice">—</strong></div>
+        <div><small>Time</small><strong id="sigTime">—</strong></div>
+        <div><small>Mode</small><strong id="sigMode">—</strong></div>
+      </div>
+      <div class="strength-wrap">
+        <div class="strength-head"><span>Signal Strength (indicator agreement, NOT win probability)</span><strong id="strengthVal">0%</strong></div>
+        <div class="strength-bar"><div id="strengthFill"></div></div>
+      </div>
+      <div class="indicators">
+        <div class="ind"><small>RSI (14)</small><strong id="indRsi">—</strong></div>
+        <div class="ind"><small>EMA Trend</small><strong id="indEma">—</strong></div>
+        <div class="ind"><small>MACD</small><strong id="indMacd">—</strong></div>
+      </div>
+      <ul id="reasons" class="reasons"></ul>
+      <canvas id="chart" width="640" height="180"></canvas>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row-between"><h2>Signal History</h2><button id="clearHistory" class="btn ghost small">Clear</button></div>
+    <div id="historyList" class="history"></div>
+  </section>
+
+  <!-- ADMIN -->
+  <section id="adminView" class="hidden">
+    <section class="card">
+      <h2>Admin Panel</h2>
+      <div id="adminCounts" class="counts"></div>
+      <h3>Generate License Keys</h3>
+      <div class="grid3">
+        <label>Plan
+          <select id="genPlan">
+            <option value="7d">7 Days</option><option value="30d" selected>30 Days</option>
+            <option value="90d">90 Days</option><option value="lifetime">Lifetime</option>
+          </select></label>
+        <label>Count<input id="genCount" type="number" value="1" min="1" max="50"></label>
+        <label>Device Limit<input id="genDevices" type="number" value="1" min="1" max="10"></label>
+      </div>
+      <button id="genBtn" class="btn primary">Generate Keys</button>
+      <div id="genResult" class="gen-result"></div>
+    </section>
+
+    <section class="card">
+      <h3>Licenses</h3>
+      <div id="licenseList" class="table-wrap"></div>
+    </section>
+
+    <section class="card">
+      <h3>Registered Users</h3>
+      <div id="userList" class="table-wrap"></div>
+    </section>
+
+    <section class="card">
+      <h3>User Activity</h3>
+      <div id="activityList" class="table-wrap"></div>
+    </section>
+  </section>
+</main>
+
+<footer>HASNAIN QUOTEX PRO • Demo data is simulated and labelled. Live data only via an authorized provider configured on the server. OTC data: DATA UNAVAILABLE (broker-generated, no legitimate feed).</footer>
+<script src="/app.js"></script>
+</body>
+</html>
